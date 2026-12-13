@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Bingo del stream</title>
+<link rel="icon" href="favicon.png">
+<link rel="apple-touch-icon" href="favicon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 :root{--bg:#EEF0FB;--card:#fff;--fg:#1D1B4B;--mut:#5d5b8a;--line:#cfd2ee;--dab:#E5339D;--dabfg:#fff;--vote:#D98E00}
@@ -50,7 +52,7 @@ body.ovl{background:transparent;color:#fff;text-shadow:0 2px 6px #000}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const sb=supabase.createClient("https://kcjcwadgdtdoirkukdsw.supabase.co","sb_publishable_3R-uk7ErKk8rGl1_V86dTA_geFFpX9p");
-const Q=new URLSearchParams(location.search),OVL=Q.get("v")==="overlay";
+const Q=new URLSearchParams(location.search),OVT=Q.get("o"),OVL=!!OVT;
 let slug=(Q.get("c")||localStorage.getItem("bingo_c")||"").toLowerCase();
 const S={lang:Q.get("lang")||localStorage.getItem("bingo_lang")||((navigator.language||"").toLowerCase().startsWith("en")?"en":"es"),user:null,prof:null,ch:null,ph:[],pm:{},calls:[],cs:new Set(),win:[],card:null,cells:[],my:new Set(),cnt:{},mod:false,lead:false,mods:[],tab:"card",names:{}};
 const L=(es,en)=>S.lang==="en"?en:es;
@@ -70,7 +72,7 @@ const img=(u,c)=>u?`<img class="${c}" src="${esc(u)}" alt="" onerror="this.remov
 async function loadCh(){
   const{data}=await sb.from("channels").select("*").eq("slug",slug).maybeSingle();
   S.ch=data;if(!data)return;
-  await refresh();subscribe();
+  await refresh();if(S.user)subscribe();
 }
 async function refresh(){
   if(!S.ch)return;const id=S.ch.id;
@@ -81,6 +83,7 @@ async function refresh(){
   if(S.user){
     const[cd,vo,md,ld,mo]=await Promise.all([sb.from("cards").select("*").eq("channel_id",id).eq("user_id",S.user.id).maybeSingle(),sb.from("votes").select("phrase_id").eq("channel_id",id),sb.rpc("is_mod",{p_channel:id}),sb.rpc("is_lead",{p_channel:id}),sb.from("channel_mods").select("*").eq("channel_id",id).order("twitch_login")]);
     S.card=cd.data;S.my=new Set((vo.data||[]).map(v=>v.phrase_id));S.mod=!!md.data;S.lead=!!ld.data;S.mods=mo.data||[];
+    if(S.lead&&!S.otok){const r=await sb.rpc("get_overlay_token",{p_channel:id});S.otok=r.data||null}
     const key=S.ch.card_format+"|"+S.ch.round_no;
     if(S.cellsKey!==key||(S.card&&S.card.locked)){S.cellsKey=key;S.cells=(S.card&&S.card.format===S.ch.card_format)?S.card.cells:blank(S.ch.card_format)}
   }
@@ -94,6 +97,7 @@ function subscribe(){
 }
 (function loop(){setTimeout(async()=>{if(S.ch&&!document.hidden)await tick();loop()},S.mod||OVL?4000:10000)})();
 async function boot(s){
+  if(OVL)return;
   S.user=s&&s.user||null;S.prof=null;
   if(S.user){const{data}=await sb.from("profiles").select("*").eq("id",S.user.id).maybeSingle();S.prof=data;if(!S.prof){const r=await sb.rpc("ensure_my_profile");S.prof=r.data||null}}
   if(slug&&!S.ch)await loadCh();else if(S.ch)await refresh();
@@ -128,13 +132,13 @@ function viewer(){
 function mod(){
   const f=S.ch.card_format,ap=S.ph.filter(p=>p.status==="approved").sort((a,b)=>(S.cnt[b.id]||0)-(S.cnt[a.id]||0)),pe=S.ph.filter(p=>p.status==="pending");
   const sug=bank().filter(p=>!S.ph.some(x=>x.text.toLowerCase()===p.toLowerCase())).length,owner=S.ch.owner_id===S.user.id;
-  const ovl=location.origin+location.pathname+"?c="+slug+"&v=overlay&lang="+S.lang;
+  const ovl=S.lead&&S.otok?location.origin+location.pathname+"?o="+S.otok+"&lang="+S.lang:L("Solo el streamer y los moderadores principales ven este link.","Only the streamer and lead mods can see this link.");
   return`<h2>${L("Panel de mod","Mod panel")}</h2>
   <div class="box"><h2>${L("Formato y patrón","Format and pattern")}</h2><div class="row">${["5x5","3x9"].map(k=>`<button class="btn ${f===k?"p":""}" data-a="fmt" data-k="${k}">${k==="5x5"?L("Clásico 5x5","Classic 5x5"):L("Español 3x9","Spanish 3x9")}</button>`).join("")}</div>
   <div class="row">${Object.entries(PL()[f]).map(([k,v])=>`<button class="btn ${S.ch.pattern===k?"p":""}" data-a="pat" data-k="${k}">${v}</button>`).join("")}</div>
   <p class="mut">${L("Cambiar de formato reinicia la ronda.","Changing the format restarts the round.")}</p>
   <div class="row"><button class="btn" data-a="rev">${L("Aprobar frases de viewers","Approve viewer phrases")}: ${S.ch.review_phrases?L("sí","yes"):"no"}</button></div></div>
-  <div class="box"><h2>${L("Link del overlay para OBS","Overlay link for OBS")}</h2><div class="row"><input type="text" id="ovl" readonly value="${esc(ovl)}"><button class="btn" data-a="copy">${L("Copiar","Copy")}</button></div><p class="mut">${L("Agrégalo en OBS como Browser Source.","Add it in OBS as a Browser Source.")}</p></div>
+  <div class="box"><h2>${L("Link del overlay para OBS","Overlay link for OBS")}</h2><div class="row"><input type="text" id="ovl" readonly value="${esc(ovl)}"><button class="btn" data-a="copy">${L("Copiar","Copy")}</button></div>${S.lead?`<div class="row"><button class="btn" data-a="rotate">${L("Generar link nuevo","Generate new link")}</button></div>`:""}<p class="mut">${L("Es privado: quien tenga este link ve tu overlay, así que no lo compartas. Si se filtra, genera uno nuevo y el anterior deja de funcionar. Agrégalo en OBS como Browser Source.","It is private: anyone with this link sees your overlay, so do not share it. If it leaks, generate a new one and the old one stops working. Add it in OBS as a Browser Source.")}</p></div>
   ${pe.length?`<div class="box"><h2>${L("Por aprobar","To approve")} (${pe.length})</h2>${pe.map(p=>`<div class="li"><span>${esc(p.text)}</span><button class="btn p" data-a="ok" data-p="${p.id}">${L("Aprobar","Approve")}</button><button class="btn" data-a="del" data-p="${p.id}" aria-label="${L("Rechazar","Reject")}">✕</button></div>`).join("")}</div>`:""}
   <div class="box"><h2>${L("Generador de frases","Phrase generator")}</h2><p class="mut">${L("Sugerencias para el pool. No tocan las que ya agregaron los viewers.","Suggestions for the pool. They do not touch phrases viewers already added.")}</p>
   <div class="row"><button class="btn p" data-a="gen" data-n="10">${L("Generar 10 al azar","Generate 10 random")}</button><button class="btn" data-a="gen" data-n="99">${L("Agregar todas","Add all")} (${sug})</button></div>
@@ -152,7 +156,16 @@ function mod(){
   <div class="row"><input type="text" id="bh" placeholder="Header (1600×400)" value="${esc(S.ch.brand_header||"")}"></div>
   <div class="row"><input type="text" id="bl" placeholder="Logo (512×512)" value="${esc(S.ch.brand_logo||"")}"><button class="btn" data-a="brand">${L("Guardar","Save")}</button></div></div>`:""}`}
 
+async function ovTick(){const{data}=await sb.rpc("overlay_state",{p_token:OVT});S.ov=data||null;render()}
 function overlay(){
+  const o=S.ov;if(!o)return`<main class="ov"><div class="pnl">${L("Link del overlay inválido o renovado. Copia el nuevo desde el panel de mod.","Invalid or renewed overlay link. Copy the new one from the mod panel.")}</div></main>`;
+  const pm=Object.fromEntries(o.phrases.map(p=>[p.id,p.text])),lastT=pm[o.calls[o.calls.length-1]],f=o.channel.card_format;
+  const top=o.votes.filter(v=>pm[v.id]).sort((a,b)=>b.votes-a.votes).slice(0,3),mx=Math.max(1,...top.map(t=>t.votes));
+  return`<main class="ov"><div class="pnl">${img(o.channel.brand_logo,"logo")}<div>${L("Patrón","Pattern")}: ${PL()[f][o.channel.pattern]}</div><div class="big">${lastT?esc(lastT):L("Esperando la primera frase","Waiting for the first phrase")}</div>
+  ${o.winners.length?`<div class="win">${L("¡Bingo de","Bingo by")} ${o.winners.map(n=>esc(n)).join(", ")}!</div>`:""}</div>
+  <div class="pnl"><b>${L("Ya pasaron","Happened so far")} (${o.calls.length})</b><ul>${o.calls.slice(-6).reverse().map(i=>`<li>${esc(pm[i]||"")}</li>`).join("")||`<li>${L("Nada todavía","Nothing yet")}</li>`}</ul>
+  <b>${L("Votando","Voting")}</b>${top.map(v=>`<div>${esc(pm[v.id])} (${v.votes})</div><div class="bar"><i style="width:${v.votes/mx*100}%"></i></div>`).join("")||`<div>${L("Sin votos","No votes")}</div>`}</div></main>`}
+function overlayOld(){
   const last=S.calls.length?S.pm[S.calls[S.calls.length-1].phrase_id]:null,f=S.ch.card_format;
   const top=Object.entries(S.cnt).filter(([k,v])=>v>0&&S.pm[k]).sort((a,b)=>b[1]-a[1]).slice(0,3),mx=Math.max(1,...top.map(t=>t[1]));
   return`<main class="ov"><div class="pnl">${img(S.ch.brand_logo,"logo")}<div>${L("Patrón","Pattern")}: ${PL()[f][S.ch.pattern]}</div><div class="big">${last?esc(last.text):L("Esperando la primera frase","Waiting for the first phrase")}</div>
@@ -161,9 +174,9 @@ function overlay(){
   <b>${L("Votando","Voting")}</b>${top.map(([k,v])=>`<div>${esc(S.pm[k].text)} (${v})</div><div class="bar"><i style="width:${v/mx*100}%"></i></div>`).join("")||`<div>${L("Sin votos","No votes")}</div>`}</div></main>`}
 
 function render(){
-  document.body.classList.toggle("ovl",OVL);document.documentElement.lang=S.lang;const app=$("#app");
-  if(OVL){app.innerHTML=S.ch?overlay():`<main class="ov"><div class="pnl">${L("Canal no encontrado. Revisa el link.","Channel not found. Check the link.")}</div></main>`;return}
-  let h=`<header><h1>${img(S.ch&&S.ch.brand_logo,"logo")}${L("Bingo del stream","Stream Bingo")}</h1><div><button class="btn" data-a="lang" aria-label="Language">${S.lang==="en"?"ES":"EN"}</button>${S.user?`<span class="mut">${esc(S.prof?S.prof.display_name:"")}</span><button class="btn" data-a="logout">${L("Salir","Sign out")}</button>`:""}</div></header><main>${S.ch?img(S.ch.brand_header,"ban"):""}`;
+  document.body.classList.toggle("ovl",OVL);document.documentElement.lang=S.lang;const app=$("#app");const fi=document.querySelector('link[rel="icon"]');if(fi)fi.href=(S.ch&&S.ch.brand_logo)||"favicon.png";
+  if(OVL){app.innerHTML=overlay();return}
+  let h=`<header><h1>${img((S.ch&&S.ch.brand_logo)||"logo.png","logo")}${L("Bingo del stream","Stream Bingo")}</h1><div><button class="btn" data-a="lang" aria-label="Language">${S.lang==="en"?"ES":"EN"}</button>${S.user?`<span class="mut">${esc(S.prof?S.prof.display_name:"")}</span><button class="btn" data-a="logout">${L("Salir","Sign out")}</button>`:""}</div></header><main>${img((S.ch&&S.ch.brand_header)||"header.png","ban")}`;
   if(!S.user)h+=`<div class="box"><h2>${L("Entra para jugar","Sign in to play")}</h2><p class="mut">${L("Inicia sesión con Twitch para tener tu cartón.","Sign in with Twitch to get your card.")}${slug?` ${L("Canal","Channel")}: <b>${esc(slug)}</b>.`:""}</p><div class="row"><button class="btn p" data-a="login">${L("Entrar con Twitch","Sign in with Twitch")}</button></div></div>`;
   else if(!S.ch)h+=`<div class="box"><h2>${L("Elige un canal","Choose a channel")}</h2><div class="row"><input type="text" id="slug" placeholder="${L("Usuario del streamer","Streamer username")}" value="${esc(slug)}"><button class="btn p" data-a="open">${L("Entrar","Enter")}</button></div>
     ${slug?`<p class="mut">${L("No encontré el canal","I could not find the channel")} “${esc(slug)}”.</p>`:""}<h2>${L("¿Eres streamer?","Are you a streamer?")}</h2><div class="row"><button class="btn" data-a="mychan">${L("Crear mi canal","Create my channel")}</button></div></div>`;
@@ -202,6 +215,7 @@ const A={
   async addmod(d){await run(sb.rpc("add_mod",{p_channel:S.ch.id,p_login:$("#md").value,p_lead:d.l==="1"}));toast(L("Mod agregado","Mod added"))},
   async rmmod(d){if(confirm(L("¿Quitar a ","Remove ")+d.u+"?")){await run(sb.rpc("remove_mod",{p_channel:S.ch.id,p_login:d.u}));toast(L("Mod quitado","Mod removed"))}},
   async brand(){await run(sb.rpc("set_branding",{p_channel:S.ch.id,p_header:$("#bh").value,p_logo:$("#bl").value}));toast(L("Branding guardado","Branding saved"))},
+  async rotate(){if(confirm(L("¿Generar un link nuevo? El anterior dejará de funcionar y tendrás que actualizar OBS.","Generate a new link? The old one will stop working and you will need to update OBS.")))S.otok=await run(sb.rpc("rotate_overlay_token",{p_channel:S.ch.id}))},
   async copy(){await navigator.clipboard.writeText($("#ovl").value);toast(L("Link copiado","Link copied"))}
 };
 document.addEventListener("click",async e=>{
@@ -210,6 +224,7 @@ document.addEventListener("click",async e=>{
   try{await refresh()}catch(err){}
   render()});
 let nw=innerWidth<640;addEventListener("resize",()=>{const m=innerWidth<640;if(m!==nw){nw=m;render()}});
+if(OVL){ovTick();setInterval(ovTick,3000)}
 render();
 </script>
 </body>
