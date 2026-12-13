@@ -86,7 +86,7 @@ function subscribe(){
 (function loop(){setTimeout(async()=>{if(S.ch&&!document.hidden)await tick();loop()},S.mod||OVL?4000:10000)})();
 async function boot(s){
   S.user=s&&s.user||null;S.prof=null;
-  if(S.user){const{data}=await sb.from("profiles").select("*").eq("id",S.user.id).maybeSingle();S.prof=data}
+  if(S.user){const{data}=await sb.from("profiles").select("*").eq("id",S.user.id).maybeSingle();S.prof=data;if(!S.prof){const r=await sb.rpc("ensure_my_profile");S.prof=r.data||null}}
   if(slug&&!S.ch)await loadCh();else if(S.ch)await refresh();
   render();
 }
@@ -165,7 +165,7 @@ const A={
   async logout(){await sb.auth.signOut();S.user=null;S.prof=null;S.card=null;S.mod=false},
   async open(){const v=$("#slug").value.trim().toLowerCase().replace(/^@/,"");if(v)await setSlug(v)},
   chg(){S.ch=null;slug=""},
-  async mychan(){await run(sb.rpc("create_my_channel"));await setSlug(S.prof.twitch_login)},
+  async mychan(){const id=await run(sb.rpc("create_my_channel"));const{data}=await sb.from("channels").select("slug").eq("id",id).single();await setSlug(data.slug)},
   tab(d){S.tab=d.t},
   async add(d){const at=S.cells.indexOf(d.p);if(at>-1)S.cells[at]=null;else{const i=S.cells.indexOf(null);if(i>-1)S.cells[i]=d.p}await save()},
   async cell(d){const i=+d.i;if(S.card&&S.card.locked)await run(sb.rpc("toggle_vote",{p_channel:S.ch.id,p_phrase:S.cells[i]}));else{S.cells[i]=null;await save()}},
