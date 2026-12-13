@@ -165,7 +165,7 @@ const A={
   async logout(){await sb.auth.signOut();S.user=null;S.prof=null;S.card=null;S.mod=false},
   async open(){const v=$("#slug").value.trim().toLowerCase().replace(/^@/,"");if(v)await setSlug(v)},
   chg(){S.ch=null;slug=""},
-  async mychan(){const id=await run(sb.rpc("create_my_channel"));const{data}=await sb.from("channels").select("slug").eq("id",id).single();await setSlug(data.slug)},
+  async mychan(){const id=await run(sb.rpc("create_my_channel"));const r=await sb.from("channels").select("slug").eq("id",id).single();if(r.error)throw new Error("No pude leer tu canal: "+r.error.message);await setSlug(r.data.slug)},
   tab(d){S.tab=d.t},
   async add(d){const at=S.cells.indexOf(d.p);if(at>-1)S.cells[at]=null;else{const i=S.cells.indexOf(null);if(i>-1)S.cells[i]=d.p}await save()},
   async cell(d){const i=+d.i;if(S.card&&S.card.locked)await run(sb.rpc("toggle_vote",{p_channel:S.ch.id,p_phrase:S.cells[i]}));else{S.cells[i]=null;await save()}},
