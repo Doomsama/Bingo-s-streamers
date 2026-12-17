@@ -1,3 +1,4 @@
+    asistencia con IA
 # 🎱 Bingo del stream
 
 Bingo interactivo para streamers: los viewers arman su cartón con frases, votan lo que pasa en el stream y los mods lo confirman. Incluye overlay para OBS. Por ahora funciona con Twitch, en PC y celular, en español e inglés.
