@@ -42,6 +42,10 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 .don{text-align:center;font-size:.9rem;padding:0 12px 24px}.don a{color:var(--mut)}.don small{display:block;margin-top:4px}
 select{flex:1;min-width:0;padding:10px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);font:inherit}
 details{margin:10px 0}summary{cursor:pointer;color:var(--mut)}
+.scroll{max-height:260px;overflow-y:auto;padding:6px;border:2px solid var(--line);border-radius:10px;margin:6px 0}.scroll.tall{max-height:420px}
+input[data-fs]{width:100%;margin:6px 0}
+dialog{max-width:560px;width:calc(100% - 24px);max-height:88vh;overflow-y:auto;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--fg);padding:18px}
+dialog::backdrop{background:rgba(0,0,0,.6)}dialog h3{margin:14px 0 4px;font-size:1rem}dialog ol{margin:4px 0 8px;padding-left:20px}dialog li{margin:4px 0}dialog a{color:inherit}
 body.ovl{background:transparent;color:#fff;text-shadow:0 2px 6px #000}
 .ov{padding:16px;max-width:none}.ov .big{font-size:clamp(1.6rem,6vw,3.4rem);font-weight:800;color:#FF5CB8;line-height:1.1;margin:8px 0}
 .ov .pnl{background:rgba(21,20,43,.78);border-radius:14px;padding:14px;margin-bottom:10px;max-width:640px}
@@ -50,13 +54,13 @@ body.ovl{background:transparent;color:#fff;text-shadow:0 2px 6px #000}
 </style>
 </head>
 <body>
-<div id="app"></div><div id="toast" hidden></div>
+<div id="app"></div><div id="toast" hidden></div><dialog id="hd"></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const sb=supabase.createClient("https://kcjcwadgdtdoirkukdsw.supabase.co","sb_publishable_3R-uk7ErKk8rGl1_V86dTA_geFFpX9p");
 const Q=new URLSearchParams(location.search),OVT=Q.get("o"),OVL=!!OVT;
 let slug=(Q.get("c")||localStorage.getItem("bingo_c")||"").toLowerCase();
-const S={lang:Q.get("lang")||localStorage.getItem("bingo_lang")||((navigator.language||"").toLowerCase().startsWith("en")?"en":"es"),user:null,prof:null,ch:null,ph:[],pm:{},calls:[],cs:new Set(),win:[],card:null,cells:[],my:new Set(),cnt:{},mod:false,lead:false,mods:[],bans:[],words:[],logins:{},log:[],rep:{},tab:"card",names:{}};
+const S={lang:Q.get("lang")||localStorage.getItem("bingo_lang")||((navigator.language||"").toLowerCase().startsWith("en")?"en":"es"),user:null,prof:null,ch:null,ph:[],pm:{},calls:[],cs:new Set(),win:[],card:null,cells:[],my:new Set(),cnt:{},mod:false,lead:false,mods:[],bans:[],words:[],logins:{},log:[],rep:{},fq:{},tab:"card",names:{}};
 const L=(es,en)=>S.lang==="en"?en:es;
 const P=["se cae el internet","dice “chat” más de 50 veces","pierde en el primer round","se ríe hasta toser","el gato sale en cámara","pide perdón por llegar tarde","se le acaba el café","llora con un juego","alguien regala subs","rage quit","dice “ya casi” y no es cierto","cambia de juego a mitad","le llega un raid","un mod banea a alguien","olvida activar el micrófono","se oye a su mamá de fondo","lag brutal","dice que es el último juego","gana de pura suerte","se queda sin batería","baila sin que se lo pidan","lee mal un donativo","come en cámara","se equivoca de nombre","pide música y nadie responde","muere por un bug","se queda mudo 10 segundos","usa un meme viejo","llega a la meta de subs","dice “ahorita vengo” y tarda"];
 const PE=["the internet goes down","says “chat” more than 50 times","loses in the first round","laughs until coughing","the cat shows up on camera","apologizes for being late","runs out of coffee","cries over a game","someone gifts subs","rage quit","says “almost there” and it’s not true","switches games midway","gets raided","a mod bans someone","forgets to unmute the mic","mom is heard in the background","terrible lag","says it’s the last game","wins by pure luck","runs out of battery","dances without being asked","misreads a donation","eats on camera","gets a name wrong","asks for music and nobody answers","dies to a bug","goes silent for 10 seconds","uses an old meme","hits the sub goal","says “brb” and takes forever"];
@@ -107,6 +111,7 @@ async function boot(s){
   S.user=s&&s.user||null;S.prof=null;
   if(S.user){const{data}=await sb.from("profiles").select("*").eq("id",S.user.id).maybeSingle();S.prof=data;if(!S.prof){const r=await sb.rpc("ensure_my_profile");S.prof=r.data||null}}
   if(slug&&!S.ch)await loadCh();else if(S.ch)await refresh();
+  if(S.user&&!localStorage.getItem("bingo_help")){localStorage.setItem("bingo_help","1");setTimeout(()=>A.help(),300)}
   render();
 }
 sb.auth.onAuthStateChange((_e,s)=>{setTimeout(()=>boot(s),0)});
@@ -136,13 +141,13 @@ function viewer(){
   ${ap.length?"":`<p class="mut">${L("Todavía no hay frases en el pool: escribe la tuya o espera a que el mod agregue sugerencias.","No phrases in the pool yet: write your own or wait for the mod to add suggestions.")}</p>`}
   <div class="row"><input type="text" id="mine" placeholder="${L("Escribe tu propia opción","Write your own option")}" maxlength="60"><button class="btn" data-a="mine">${L("Agregar","Add")}</button></div>
   <p class="mut">${L("Sin links, correos, teléfonos ni datos de nadie. Las frases ofensivas se bloquean. Máximo 3 frases por hora.","No links, emails, phone numbers or anyone’s personal data. Offensive phrases get blocked. Maximum 3 phrases per hour.")} <a href="legal.html?lang=${S.lang}" target="_blank" rel="noopener" style="color:inherit">${L("Ver reglas","See rules")}</a></p>
-  <div class="chips">${ap.map(p=>`<button class="chip ${S.cells.includes(p.id)?"on":""}" data-a="add" data-p="${p.id}">${esc(p.text)}</button>`).join("")}</div>
+  <input type="text" data-fs="chipbox" placeholder="${L("Buscar frase…","Search phrase…")}" aria-label="${L("Buscar frase","Search phrase")}"><p class="mut">${ap.length} ${L("frases","phrases")}</p><div class="chips scroll" id="chipbox">${ap.map(p=>`<button data-t="${esc(p.text.toLowerCase())}" class="chip ${S.cells.includes(p.id)?"on":""}" data-a="add" data-p="${p.id}">${esc(p.text)}</button>`).join("")}</div>
   ${ap.length?`<details><summary>⚑ ${L("Reportar una frase","Report a phrase")}</summary><div class="row"><select id="rp">${ap.map(p=>`<option value="${p.id}">${esc(p.text)}</option>`).join("")}</select><button class="btn" data-a="report">${L("Reportar","Report")}</button></div></details>`:""}`;
   return h}
 
 function mod(){
   const f=S.ch.card_format,ap=S.ph.filter(p=>p.status==="approved").sort((a,b)=>(S.cnt[b.id]||0)-(S.cnt[a.id]||0)),pe=S.ph.filter(p=>p.status==="pending");
-  const sug=bank().filter(p=>!S.ph.some(x=>x.text.toLowerCase()===p.toLowerCase())).length,owner=S.ch.owner_id===S.user.id;
+  const sug=bank().filter(p=>!S.ph.some(x=>x.status!=="removed"&&x.text.toLowerCase()===p.toLowerCase())).length,owner=S.ch.owner_id===S.user.id;
   const ovl=S.lead&&S.otok?location.origin+location.pathname+"?o="+S.otok+"&lang="+S.lang:L("Solo el streamer y los moderadores principales ven este link.","Only the streamer and lead mods can see this link.");
   return`<h2>${L("Panel de mod","Mod panel")}</h2>
   <div class="box"><h2>${L("Formato y patrón","Format and pattern")}</h2><div class="row">${["5x5","3x9"].map(k=>`<button class="btn ${f===k?"p":""}" data-a="fmt" data-k="${k}">${k==="5x5"?L("Clásico 5x5","Classic 5x5"):L("Español 3x9","Spanish 3x9")}</button>`).join("")}</div>
@@ -150,12 +155,12 @@ function mod(){
   <p class="mut">${L("Cambiar de formato reinicia la ronda.","Changing the format restarts the round.")}</p>
   <div class="row"><button class="btn" data-a="rev">${L("Aprobar frases de viewers","Approve viewer phrases")}: ${S.ch.review_phrases?L("sí","yes"):"no"}</button></div></div>
   <div class="box"><h2>${L("Link del overlay para OBS","Overlay link for OBS")}</h2><div class="row"><input type="text" id="ovl" readonly value="${esc(ovl)}"><button class="btn" data-a="copy">${L("Copiar","Copy")}</button></div>${S.lead?`<div class="row"><button class="btn" data-a="rotate">${L("Generar link nuevo","Generate new link")}</button></div>`:""}<p class="mut">${L("Es privado: quien tenga este link ve tu overlay, así que no lo compartas. Si se filtra, genera uno nuevo y el anterior deja de funcionar. Agrégalo en OBS como Browser Source.","It is private: anyone with this link sees your overlay, so do not share it. If it leaks, generate a new one and the old one stops working. Add it in OBS as a Browser Source.")}</p></div>
-  ${pe.length?`<div class="box"><h2>${L("Por aprobar","To approve")} (${pe.length})</h2>${pe.map(p=>`<div class="li"><span>${esc(p.text)} <small class="mut">${esc(S.names[p.created_by]||"")}</small></span><button class="btn p" data-a="ok" data-p="${p.id}">${L("Aprobar","Approve")}</button><button class="btn" data-a="del" data-p="${p.id}" aria-label="${L("Rechazar","Reject")}">✕</button><button class="btn" data-a="ban" data-u="${esc(S.logins[p.created_by]||"")}" aria-label="${L("Bloquear autor","Ban author")}">🚫</button></div>`).join("")}</div>`:""}
+  ${pe.length?`<div class="box"><h2>${L("Por aprobar","To approve")} (${pe.length})</h2><div class="scroll tall">${pe.map(p=>`<div class="li"><span>${esc(p.text)} <small class="mut">${esc(S.names[p.created_by]||"")}</small></span><button class="btn p" data-a="ok" data-p="${p.id}">${L("Aprobar","Approve")}</button><button class="btn" data-a="del" data-p="${p.id}" aria-label="${L("Rechazar","Reject")}">✕</button><button class="btn" data-a="ban" data-u="${esc(S.logins[p.created_by]||"")}" aria-label="${L("Bloquear autor","Ban author")}">🚫</button></div>`).join("")}</div></div>`:""}
   <div class="box"><h2>${L("Generador de frases","Phrase generator")}</h2><p class="mut">${L("Sugerencias para el pool. No tocan las que ya agregaron los viewers.","Suggestions for the pool. They do not touch phrases viewers already added.")}</p>
   <div class="row"><button class="btn p" data-a="gen" data-n="10">${L("Generar 10 al azar","Generate 10 random")}</button><button class="btn" data-a="gen" data-n="99">${L("Agregar todas","Add all")} (${sug})</button></div>
   <div class="row"><input type="text" id="np" placeholder="${L("Nueva frase","New phrase")}" maxlength="60"><button class="btn" data-a="addp">${L("Agregar","Add")}</button></div></div>
   <div class="box"><h2>${L("Frases y votos","Phrases and votes")}</h2><p class="mut">${L("Acepta una frase cuando de verdad pasó.","Accept a phrase when it really happened.")}</p>
-  ${ap.map(p=>{const on=S.cs.has(p.id);return`<div class="li"><span>${esc(p.text)} <small class="mut">(${p.source}${S.names[p.created_by]?" · "+esc(S.names[p.created_by]):""})</small>${S.rep[p.id]?` <b>⚑ ${S.rep[p.id]}</b>`:""}</span><b>${S.cnt[p.id]||0}</b><button class="btn ${on?"":"p"}" data-a="acc" data-p="${p.id}" data-on="${on?1:0}">${on?L("Quitar","Undo"):L("Aceptar","Accept")}</button><button class="btn" data-a="del" data-p="${p.id}" aria-label="${L("Quitar frase","Remove phrase")}">✕</button>${p.source==="viewer"&&S.logins[p.created_by]?`<button class="btn" data-a="ban" data-u="${esc(S.logins[p.created_by])}" aria-label="${L("Bloquear autor","Ban author")}">🚫</button>`:""}</div>`}).join("")||`<p class="mut">${L("El pool está vacío.","The pool is empty.")}</p>`}</div>
+  <input type="text" data-fs="phbox" placeholder="${L("Buscar frase…","Search phrase…")}" aria-label="${L("Buscar frase","Search phrase")}"><div class="scroll tall" id="phbox">${ap.map(p=>{const on=S.cs.has(p.id);return`<div class="li" data-t="${esc(p.text.toLowerCase())}"><span>${esc(p.text)} <small class="mut">(${p.source}${S.names[p.created_by]?" · "+esc(S.names[p.created_by]):""})</small>${S.rep[p.id]?` <b>⚑ ${S.rep[p.id]}</b>`:""}</span><b>${S.cnt[p.id]||0}</b><button class="btn ${on?"":"p"}" data-a="acc" data-p="${p.id}" data-on="${on?1:0}">${on?L("Quitar","Undo"):L("Aceptar","Accept")}</button><button class="btn" data-a="del" data-p="${p.id}" aria-label="${L("Quitar frase","Remove phrase")}">✕</button>${p.source==="viewer"&&S.logins[p.created_by]?`<button class="btn" data-a="ban" data-u="${esc(S.logins[p.created_by])}" aria-label="${L("Bloquear autor","Ban author")}">🚫</button>`:""}</div>`}).join("")||`<p class="mut">${L("El pool está vacío.","The pool is empty.")}</p>`}</div></div>
   ${S.win.length?`<div class="box"><h2>${L("Ganadores","Winners")}</h2>${S.win.map(w=>`<div class="li"><span>${esc(S.names[w.user_id]||"?")} <small class="mut">${w.confirmed?L("confirmado","confirmed"):L("por confirmar","pending")}</small></span>${w.confirmed?"":`<button class="btn p" data-a="cw" data-u="${w.user_id}" data-ok="1">${L("Confirmar","Confirm")}</button><button class="btn" data-a="cw" data-u="${w.user_id}" data-ok="0">${L("Rechazar","Reject")}</button>`}<button class="btn" data-a="ban" data-u="${esc(S.logins[w.user_id]||"")}" aria-label="${L("Bloquear","Ban")}">🚫</button></div>`).join("")}</div>`:""}
   <div class="row"><button class="btn p" data-a="reset">${L("Nueva ronda","New round")}</button></div>
   <p class="mut">${L("Nueva ronda borra cartones, votos y frases cantadas. Los perfiles y el pool se conservan.","New round clears cards, votes and called phrases. Profiles and the pool are kept.")}</p>
@@ -199,7 +204,7 @@ function overlayOld(){
 function render(){
   document.body.classList.toggle("ovl",OVL);document.documentElement.lang=S.lang;const app=$("#app");
   if(OVL){app.innerHTML=overlay();return}
-  let h=`<header><h1>${img((S.user&&S.ch&&S.ch.brand_logo)||"logo.png","logo")}${L("Bingo del stream","Stream Bingo")}</h1><div><button class="btn" data-a="lang" aria-label="Language">${S.lang==="en"?"ES":"EN"}</button>${S.user?`<span class="mut">${esc(S.prof?S.prof.display_name:"")}</span><button class="btn" data-a="logout">${L("Salir","Sign out")}</button>`:""}</div></header><main>${img((S.user&&S.ch&&S.ch.brand_header)||"header.png","ban")}`;
+  let h=`<header><h1>${img((S.user&&S.ch&&S.ch.brand_logo)||"logo.png","logo")}${L("Bingo del stream","Stream Bingo")}</h1><div><button class="btn" data-a="help" aria-label="${L("Ayuda","Help")}">❓</button><button class="btn" data-a="lang" aria-label="Language">${S.lang==="en"?"ES":"EN"}</button>${S.user?`<span class="mut">${esc(S.prof?S.prof.display_name:"")}</span><button class="btn" data-a="logout">${L("Salir","Sign out")}</button>`:""}</div></header><main>${img((S.user&&S.ch&&S.ch.brand_header)||"header.png","ban")}`;
   if(!S.user)h+=`<div class="box"><h2>${L("Entra para jugar","Sign in to play")}</h2><p class="mut">${L("Inicia sesión con Twitch para tener tu cartón.","Sign in with Twitch to get your card.")}${slug?` ${L("Canal","Channel")}: <b>${esc(slug)}</b>.`:""}</p><div class="row"><button class="btn p" data-a="login">${L("Entrar con Twitch","Sign in with Twitch")}</button></div></div>`;
   else if(!S.ch)h+=`<div class="box"><h2>${L("Elige un canal","Choose a channel")}</h2><div class="row"><input type="text" id="slug" placeholder="${L("Usuario del streamer","Streamer username")}" value="${esc(slug)}"><button class="btn p" data-a="open">${L("Entrar","Enter")}</button></div>
     ${slug?`<p class="mut">${L("No encontré el canal","I could not find the channel")} “${esc(slug)}”.</p>`:""}<h2>${L("¿Eres streamer?","Are you a streamer?")}</h2><div class="row"><button class="btn" data-a="mychan">${L("Crear mi canal","Create my channel")}</button></div></div>`;
@@ -229,7 +234,7 @@ const A={
   fmt(d){return run(sb.rpc("set_game",{p_channel:S.ch.id,p_format:d.k}))},
   pat(d){return run(sb.rpc("set_game",{p_channel:S.ch.id,p_pattern:d.k}))},
   rev(){return run(sb.rpc("set_game",{p_channel:S.ch.id,p_review:!S.ch.review_phrases}))},
-  async gen(d){const s=bank().filter(p=>!S.ph.some(x=>x.text.toLowerCase()===p.toLowerCase())).sort(()=>Math.random()-.5).slice(0,+d.n);if(s.length)await run(sb.rpc("add_phrases",{p_channel:S.ch.id,p_texts:s}));toast(s.length+L(" frases agregadas"," phrases added"))},
+  async gen(d){const s=bank().filter(p=>!S.ph.some(x=>x.status!=="removed"&&x.text.toLowerCase()===p.toLowerCase())).sort(()=>Math.random()-.5).slice(0,+d.n);if(s.length)await run(sb.rpc("add_phrases",{p_channel:S.ch.id,p_texts:s}));toast(s.length+L(" frases agregadas"," phrases added"))},
   async addp(){const t=$("#np").value.trim();if(t)await run(sb.rpc("add_phrase",{p_channel:S.ch.id,p_text:t}))},
   acc(d){return run(sb.rpc(d.on==="1"?"undo_call":"accept_call",{p_channel:S.ch.id,p_phrase:d.p}))},
   del(d){return run(sb.rpc("moderate_phrase",{p_phrase:d.p,p_status:"removed"}))},
@@ -238,6 +243,19 @@ const A={
   async addmod(d){await run(sb.rpc("add_mod",{p_channel:S.ch.id,p_login:$("#md").value,p_lead:d.l==="1"}));toast(L("Mod agregado","Mod added"))},
   async rmmod(d){if(confirm(L("¿Quitar a ","Remove ")+d.u+"?")){await run(sb.rpc("remove_mod",{p_channel:S.ch.id,p_login:d.u}));toast(L("Mod quitado","Mod removed"))}},
   async brand(){await run(sb.rpc("set_branding",{p_channel:S.ch.id,p_header:$("#bh").value,p_logo:$("#bl").value}));toast(L("Branding guardado","Branding saved"))},
+  async help(){const d=$("#hd");d.innerHTML=`<h2>${L("Cómo se juega","How to play")}</h2>
+  <h3>${L("Si eres viewer","If you are a viewer")}</h3>
+  <ol><li>${L("Inicia sesión con Twitch y abre el canal.","Sign in with Twitch and open the channel.")}</li>
+  <li>${L("Arma tu cartón con las frases y bloquéalo (después no se puede cambiar).","Build your card from the phrases and lock it (it cannot be changed afterwards).")}</li>
+  <li>${L("Toca una casilla cuando esa frase pase en el stream: es un voto.","Tap a square when that phrase happens on stream: it is a vote.")}</li>
+  <li>${L("El mod confirma lo que pasó. Si completas el patrón, pulsa ¡Bingo!","The mod confirms what happened. If you complete the pattern, press Bingo!")}</li></ol>
+  <h3>${L("Si eres streamer","If you are a streamer")}</h3>
+  <ol><li>${L("Pulsa Crear mi canal y comparte tu link con tu comunidad.","Press Create my channel and share your link with your community.")}</li>
+  <li>${L("En la pestaña Mod agrega frases (hay un generador) y elige formato y patrón.","In the Mod tab add phrases (there is a generator) and choose format and pattern.")}</li>
+  <li>${L("Copia el link del overlay y pégalo en OBS como Browser Source.","Copy the overlay link and paste it in OBS as a Browser Source.")}</li>
+  <li>${L("Acepta las frases que pasen y confirma a los ganadores.","Accept the phrases that happen and confirm the winners.")}</li></ol>
+  <p>${L("¿Quieres la guía completa?","Want the full guide?")} <a href="https://github.com/Doomsama/Bingo-s-streamers/wiki" target="_blank" rel="noopener noreferrer">${L("Léela en la wiki","Read it on the wiki")}</a> · <a href="legal.html?lang=${S.lang}" target="_blank" rel="noopener">${L("Reglas y privacidad","Rules and privacy")}</a></p>
+  <form method="dialog"><button class="btn p">${L("Entendido","Got it")}</button></form>`;if(!d.open)d.showModal()},
   async report(){const v=$("#rp").value;if(v){await run(sb.rpc("report_phrase",{p_phrase:v}));toast(L("Gracias, un mod la revisará","Thanks, a mod will review it"))}},
   async deldata(){if(!confirm(L("¿Borrar todos tus datos? Se elimina tu cuenta del bingo, tu cartón, tus votos y tus frases. Si eres streamer, también se borra tu canal completo. No se puede deshacer.","Delete all your data? Your bingo account, card, votes and phrases are removed. If you are a streamer, your whole channel is deleted too. This cannot be undone.")))return;if(!confirm(L("Última confirmación: ¿seguro?","Final confirmation: are you sure?")))return;await run(sb.rpc("delete_my_data"));try{await sb.auth.signOut()}catch(e){}localStorage.clear();alert(L("Tus datos fueron borrados.","Your data was deleted."));location.href=location.pathname},
   async prot(){await run(sb.rpc("set_protected",{p_channel:S.ch.id,p_on:!S.ch.protected}))},
@@ -255,6 +273,9 @@ document.addEventListener("click",async e=>{
   try{await A[b.dataset.a](b.dataset)}catch(err){toast(err.message||"Error")}
   try{await refresh()}catch(err){}
   render()});
+function applyFilters(){document.querySelectorAll("input[data-fs]").forEach(i=>{const k=i.dataset.fs,v=S.fq[k]||"",q=v.toLowerCase();if(i.value!==v)i.value=v;document.querySelectorAll("#"+k+" [data-t]").forEach(e=>{e.style.display=!q||e.dataset.t.includes(q)?"":"none"})})}
+document.addEventListener("input",e=>{const i=e.target.closest&&e.target.closest("input[data-fs]");if(!i)return;S.fq[i.dataset.fs]=i.value;applyFilters()});
+const _rn=render;render=function(){_rn();applyFilters()};
 let nw=innerWidth<640;addEventListener("resize",()=>{const m=innerWidth<640;if(m!==nw){nw=m;render()}});
 if(OVL){ovTick();setInterval(ovTick,3000)}
 render();
